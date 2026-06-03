@@ -29,9 +29,9 @@ warnings.filterwarnings("ignore")
 
 CONFIG = {
     # File paths sederhanakan tanpa dependensi Google Drive
-    "input_file": "data_klaim_clean.parquet",
-    "output_file": "data_klaim_labeled_final.parquet",
-    "audit_file": "fraud_audit_sample.csv",
+    "input_file": "data/raw/data_klaim_clean.parquet",
+    "output_file": "data/processed/data_klaim_labeled_final.parquet",
+    "audit_file": "data/audit/fraud_audit_sample.csv",
 
     # --- Threshold scoring ---
     "HIGH_CONFIDENCE_THRESHOLD": 0.80,

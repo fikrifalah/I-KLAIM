@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>I-KLAIM - Fraud Auditing Dashboard</title>
+    <!-- Google Fonts Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-shield-virus glow-icon"></i>
+                <h2>I-KLAIM</h2>
+            </div>
+            <nav class="nav-links">
+                <a href="#" class="active" id="nav-dashboard">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+                </a>
+                <a href="#" id="btn-open-predict-modal">
+                    <i class="fa-solid fa-circle-plus"></i> New Prediction
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <span class="version">v1.0.0 (XGBoost + SHAP)</span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-title">
+                    <h1>Fraud Auditing Dashboard</h1>
+                    <p>BPJS Claims Fraud Detection & Interpretation System</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" id="btn-predict-header">
+                        <i class="fa-solid fa-plus"></i> Analyze New Claim
+                    </button>
+                </div>
+            </header>
+
+            <!-- Metrics Cards Grid -->
+            <section class="metrics-grid">
+                <div class="metric-card bg-gradient-blue">
+                    <div class="metric-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                    <div class="metric-info">
+                        <h3>Total Audited</h3>
+                        <p class="metric-value" id="stat-total-claims">-</p>
+                    </div>
+                </div>
+                <div class="metric-card bg-gradient-red">
+                    <div class="metric-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div class="metric-info">
+                        <h3>Predicted Fraud</h3>
+                        <p class="metric-value text-glow-red" id="stat-total-fraud">-</p>
+                    </div>
+                </div>
+                <div class="metric-card bg-gradient-orange">
+                    <div class="metric-icon"><i class="fa-solid fa-percent"></i></div>
+                    <div class="metric-info">
+                        <h3>Fraud Rate</h3>
+                        <p class="metric-value" id="stat-fraud-rate">-</p>
+                    </div>
+                </div>
+                <div class="metric-card bg-gradient-purple">
+                    <div class="metric-icon"><i class="fa-solid fa-clock"></i></div>
+                    <div class="metric-info">
+                        <h3>Avg. Length of Stay</h3>
+                        <p class="metric-value" id="stat-avg-los">-</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Main Panel: Claims List -->
+            <section class="content-card glass-panel">
+                <div class="panel-header">
+                    <h2>Audited Claims</h2>
+                    <div class="panel-controls">
+                        <!-- Search Bar -->
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="search-input" placeholder="Search by ID or Poli...">
+                        </div>
+                        <!-- Quick Filters -->
+                        <div class="filter-group">
+                            <button class="btn-filter active" data-filter="all">All</button>
+                            <button class="btn-filter" data-filter="1"><i class="fa-solid fa-circle text-danger"></i> Fraud</button>
+                            <button class="btn-filter" data-filter="0"><i class="fa-solid fa-circle text-success"></i> Safe</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Container -->
+                <div class="table-container">
+                    <table class="claims-table">
+                        <thead>
+                            <tr>
+                                <th>Kunjungan ID</th>
+                                <th>Faskes Jenis</th>
+                                <th>Poli Tujuan</th>
+                                <th>Lama Rawat</th>
+                                <th>Tarif INACBG</th>
+                                <th>Fraud Prob</th>
+                                <th>Verdict</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="claims-table-body">
+                            <!-- Populated dynamically -->
+                            <tr>
+                                <td colspan="8" class="text-center">Loading claims data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="panel-footer">
+                    <span class="pagination-info" id="pagination-info">Showing - of - entries</span>
+                    <div class="pagination-controls">
+                        <button class="btn btn-icon" id="btn-prev-page" disabled><i class="fa-solid fa-angle-left"></i></button>
+                        <span class="current-page" id="current-page-display">1</span>
+                        <button class="btn btn-icon" id="btn-next-page" disabled><i class="fa-solid fa-angle-right"></i></button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL 1: CLAIM DETAIL & SHAP EXPLANATION -->
+    <div class="modal-backdrop" id="modal-detail">
+        <div class="modal glass-panel">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-circle-info text-primary"></i> Claim Details & Fraud Analysis</h2>
+                <button class="btn-close" id="btn-close-detail"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-grid">
+                    <!-- Left: Claim Attributes Info -->
+                    <div class="detail-section card-pane">
+                        <h3>Claim Identifiers</h3>
+                        <div class="attributes-list">
+                            <div class="attr-item"><span class="attr-label">Kunjungan ID:</span> <span class="attr-val font-mono" id="det-kunjungan-id">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Peserta ID:</span> <span class="attr-val font-mono" id="det-peserta-id">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Tanggal Masuk:</span> <span class="attr-val" id="det-tgl-masuk">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Tanggal Pulang:</span> <span class="attr-val" id="det-tgl-pulang">-</span></div>
+                        </div>
+
+                        <h3>Hospital Details</h3>
+                        <div class="attributes-list">
+                            <div class="attr-item"><span class="attr-label">Jenis Faskes:</span> <span class="attr-val" id="det-faskes-jenis">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Poli Tujuan:</span> <span class="attr-val" id="det-poli-tujuan">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Provinsi RS:</span> <span class="attr-val" id="det-provinsi-rs">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Tipe/Kelas RS:</span> <span class="attr-val" id="det-tipe-rs">-</span></div>
+                        </div>
+
+                        <h3>Clinical & Financials</h3>
+                        <div class="attributes-list">
+                            <div class="attr-item"><span class="attr-label">Lama Dirawat:</span> <span class="attr-val" id="det-lama-dirawat">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Tarif INACBG:</span> <span class="attr-val text-primary font-bold" id="det-tarif-inacbg">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Kode ICD-10 Utama:</span> <span class="attr-val font-mono" id="det-icd10-utama">-</span></div>
+                            <div class="attr-item"><span class="attr-label">Kode INACBG:</span> <span class="attr-val font-mono" id="det-inacbg-code">-</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Right: XGBoost Verdict & SHAP Visual -->
+                    <div class="detail-section flex-col">
+                        <!-- Score Display -->
+                        <div class="verdict-banner glass-panel">
+                            <div class="verdict-info">
+                                <span class="verdict-badge" id="det-verdict-badge">SAFE</span>
+                                <h4>Fraud Probability Score</h4>
+                            </div>
+                            <div class="score-radial">
+                                <span class="score-number" id="det-fraud-proba-display">0.00%</span>
+                            </div>
+                        </div>
+
+                        <!-- SHAP Reasons List -->
+                        <div class="shap-explanation-panel card-pane">
+                            <h3><i class="fa-solid fa-microchip text-warning"></i> Key Fraud Drivers (SHAP)</h3>
+                            <p class="subtext">Top factors pushing the model toward a fraud classification for this claim.</p>
+                            
+                            <div class="chart-container" style="position: relative; height: 180px; width: 100%;">
+                                <canvas id="shap-chart"></canvas>
+                            </div>
+                            
+                            <div class="shap-list" id="shap-reasons-list">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ANALYZE / PREDICT NEW CLAIM -->
+    <div class="modal-backdrop" id="modal-predict">
+        <div class="modal glass-panel modal-lg">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-plus-circle text-primary animate-pulse"></i> Analyze New Claim Record</h2>
+                <button class="btn-close" id="btn-close-predict"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="form-predict-claim">
+                <div class="modal-body scrollable-body">
+                    <!-- Templates for Autofill -->
+                    <div class="autofill-section">
+                        <span><i class="fa-solid fa-bolt"></i> Autofill Template:</span>
+                        <button type="button" class="btn-sm btn-outline" id="btn-fill-safe">Normal Claim (Safe)</button>
+                        <button type="button" class="btn-sm btn-outline btn-outline-danger" id="btn-fill-fraud">Phantom Billing (Suspicious)</button>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="f-kunjungan">Kunjungan ID</label>
+                            <input type="text" id="f-kunjungan" placeholder="e.g. KUNJ-99881">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-peserta">Peserta ID</label>
+                            <input type="text" id="f-peserta" placeholder="e.g. PES-22334">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-bobot">Bobot Faktor</label>
+                            <input type="number" id="f-bobot" step="0.1" value="50.0" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-tgl-masuk">Tanggal Masuk</label>
+                            <input type="date" id="f-tgl-masuk" value="2026-06-01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-tgl-pulang">Tanggal Pulang</label>
+                            <input type="date" id="f-tgl-pulang" value="2026-06-02" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-faskes">Jenis Faskes RS</label>
+                            <select id="f-faskes">
+                                <option value="Rumah sakit">Rumah sakit</option>
+                                <option value="Klinik">Klinik</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-tipe-rs">Tipe Kelas RS</label>
+                            <select id="f-tipe-rs">
+                                <option value="RS Swasta Setara Type C">RS Swasta Setara Type C</option>
+                                <option value="RS Swasta Setara Type B">RS Swasta Setara Type B</option>
+                                <option value="RS Swasta Setara Type D">RS Swasta Setara Type D</option>
+                                <option value="RS Sederhana">RS Sederhana</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-provinsi">Provinsi RS</label>
+                            <input type="text" id="f-provinsi" value="JAWA TIMUR">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-kabkota">KabKota RS</label>
+                            <input type="text" id="f-kabkota" value="KOTA SURABAYA">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-pelayanan">Tingkat Pelayanan</label>
+                            <select id="f-pelayanan">
+                                <option value="RJTL">RJTL (Rawat Jalan)</option>
+                                <option value="RITL">RITL (Rawat Inap)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-poli">Poli Tujuan</label>
+                            <input type="text" id="f-poli" value="INT">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-peserta-jenis">Jenis Peserta</label>
+                            <select id="f-peserta-jenis">
+                                <option value="PPU">PPU (Pekerja Penerima Upah)</option>
+                                <option value="PBPU">PBPU (Mandiri)</option>
+                                <option value="PBI">PBI (Penerima Bantuan Iuran)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-kelas">Kelas Perawatan</label>
+                            <select id="f-kelas">
+                                <option value="Kelas 3">Kelas 3</option>
+                                <option value="Kelas 2">Kelas 2</option>
+                                <option value="Kelas 1">Kelas 1</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-status-pulang">Status Pulang</label>
+                            <select id="f-status-pulang">
+                                <option value="Sehat">Sehat</option>
+                                <option value="Rujuk">Rujuk</option>
+                                <option value="Meninggal">Meninggal</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="f-icd10-utama">Kode ICD10 Utama</label>
+                            <input type="text" id="f-icd10-utama" value="Z48">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-inacbg-code">KODE INACBG</label>
+                            <input type="text" id="f-inacbg-code" value="Z-3-27-0">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-inacbg-tarif">Tarif Dasar INACBG (Rupiah)</label>
+                            <input type="number" id="f-inacbg-tarif" value="206500">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-kepemilikan">Kepemilikan RS</label>
+                            <input type="text" id="f-kepemilikan" value="Swasta">
+                        </div>
+                        <!-- Phantom Billing specific inputs -->
+                        <div class="form-group">
+                            <label for="f-tindakan-icd9">Tindakan ICD9CM</label>
+                            <input type="text" id="f-tindakan-icd9" placeholder="e.g. 9357 (or blank)">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-tarif-prosedur">Tarif Prosedur Khusus</label>
+                            <input type="number" id="f-tarif-prosedur" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-kode-prosedur">Kode Prosedur Khusus</label>
+                            <input type="text" id="f-kode-prosedur" placeholder="e.g. NONE">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-tarif-obat">Tarif Obat Khusus</label>
+                            <input type="number" id="f-tarif-obat" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label for="f-kode-obat">Kode Obat Khusus</label>
+                            <input type="text" id="f-kode-obat" placeholder="e.g. NONE">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="btn-cancel-predict">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-predict"><i class="fa-solid fa-bolt"></i> Run Prediction</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

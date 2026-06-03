@@ -138,8 +138,8 @@ def main():
     print("="*50)
 
 # 1. LOAD DATASET SECARA LOKAL
-    file_path = "data_klaim_labeled_final.parquet"
-    print(f"\n[1] Membaca dataset langsung dari root folder: {file_path}")
+    file_path = "data/processed/data_klaim_labeled_final.parquet"
+    print(f"\n[1] Membaca dataset langsung dari folder: {file_path}")
     try:
         df = pd.read_parquet(file_path, engine='pyarrow')
     except Exception as e:
@@ -207,15 +207,15 @@ def main():
     print(f"Distribusi Train : fraud={sum(y_train==1)}, non-fraud={sum(y_train==0)}")
     print(f"Distribusi Test  : fraud={sum(y_test==1)}, non-fraud={sum(y_test==0)}")
 
-    print(f"-> Mengekspor 'dataset_train.parquet' dan 'dataset_test.parquet' ke root folder saat ini")
+    print(f"-> Mengekspor 'dataset_train.parquet' dan 'dataset_test.parquet' ke data/processed/")
     
     df_train_out = X_train.copy()
     df_train_out['target'] = y_train
-    df_train_out.to_parquet("dataset_train.parquet", index=False)
-
+    df_train_out.to_parquet("data/processed/dataset_train.parquet", index=False)
+ 
     df_test_out = X_test.copy()
     df_test_out['target'] = y_test
-    df_test_out.to_parquet("dataset_test.parquet", index=False)
+    df_test_out.to_parquet("data/processed/dataset_test.parquet", index=False)
 
 # 5. Build Pipeline
     print("\n[5] Build Pipeline")
@@ -340,11 +340,11 @@ def main():
             plt.figure(figsize=(10, 8))
             shap.summary_plot(shap_values, X_test_samp_processed_df, show=False)
 
-            plot_filename = "shap_summary_plot.png"
+            plot_filename = "models/shap_summary_plot.png"
             plt.tight_layout()
             plt.savefig(plot_filename, dpi=300, bbox_inches='tight')
             plt.close()
-            print(f"Gambar Interpretasi SHAP berhasil disimpan langsung dengan nama: '{plot_filename}'")
+            print(f"Gambar Interpretasi SHAP berhasil disimpan dengan nama: '{plot_filename}'")
 
         except ImportError:
             print("[!] LIBRARY 'shap' BELUM TERINSTALL. Silakan jalankan: pip install shap")
@@ -354,7 +354,7 @@ def main():
     run_shap_analysis()
 
 # 14. SAVING
-    model_filename = 'xgboost_fraud_model_pipeline.joblib'
+    model_filename = 'models/xgboost_fraud_model_pipeline.joblib'
     print(f"\n[14] Menyimpan kombinasi Model XGBoost beserta preprocessor ke '{model_filename}'")
     joblib.dump(pipeline, model_filename)
     print("Misi Selesai. Sistem Supervised Learning + SHAP di GPU Sukses!")
